@@ -11,6 +11,8 @@ Read the [studio constitution](../../STUDIO_CONSTITUTION.md). Identify the reque
 
 Use the [research workflow](references/research.md) for evidence, claim ledgers, practitioner comparisons, and promotion gates. Read the selected roster section in the [Master Study Programme](../../STUDIO_SKILLS_MASTER_STUDY.md). Start Wave 1 with Researcher when developing the library. For an episode research request, return the dossier and claim decisions needed for that episode's next handoff.
 
+For Grand How channel comparisons and mechanism-first episode openings, use the [draft Explainer Research skill](../explainer-research/SKILL.md). It provides a comparative study, decision rules, and a worked handoff for the writer and storyboard artist.
+
 ## Plan, produce, or review a slice
 
 Use the [production handoff](references/production.md) for artifact contracts, timing, capability checks, and review. Use the [brand and series context](../../brands/the-grand-how/brand-and-series.md) for Grand How jobs. Read the specific engine code or checkpoint needed for the requested operation. Select the next checkpoint and smallest representative artifact. Carry stable IDs through handoffs and show the actual result before calling a gate passed.

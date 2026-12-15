@@ -6,7 +6,7 @@
   "roles": [
     {"id": "executive-producer", "roster_section": "01", "owner": "Executive Producer", "wave": 5, "depends_on": [], "stage": "R0", "version": null, "approval": "pending"},
     {"id": "producer", "roster_section": "02", "owner": "Producer", "wave": 5, "depends_on": ["executive-producer"], "stage": "R0", "version": null, "approval": "pending"},
-    {"id": "researcher", "roster_section": "03", "owner": "Researcher", "wave": 1, "depends_on": ["producer"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "researcher", "roster_section": "03", "owner": "Researcher", "wave": 1, "depends_on": ["producer"], "stage": "R0", "version": null, "approval": "pending", "draft": {"version": "0.1", "entry_point": "skills/explainer-research/SKILL.md"}},
     {"id": "fact-checker", "roster_section": "04", "owner": "Fact Checker", "wave": 1, "depends_on": ["researcher"], "stage": "R0", "version": null, "approval": "pending"},
     {"id": "screenwriter", "roster_section": "05", "owner": "Screenwriter", "wave": 1, "depends_on": ["researcher", "fact-checker"], "stage": "R0", "version": null, "approval": "pending"},
     {"id": "creative-director", "roster_section": "06", "owner": "Creative Director", "wave": 2, "depends_on": ["producer", "screenwriter"], "stage": "R0", "version": null, "approval": "pending"},
