@@ -18,11 +18,12 @@ from studio.backends.ffmpeg import media
 from studio.engines.post_production.motion_graphics import explainer as graphics
 from studio.production.episode import Episode, Scene, load_episode
 from studio.engines.voice.synthesis.qwen import QwenSession, QwenVoice
+from studio.foundation.time import ProjectClock
 
 
 FPS = 24
 SAMPLE_RATE = 48_000
-SAMPLES_PER_FRAME = SAMPLE_RATE // FPS
+SAMPLES_PER_FRAME = ProjectClock(FPS, SAMPLE_RATE).frame_to_sample(1)
 PRESETS = {"preview": (1280, 720), "final": (1920, 1080)}
 FORMATS = ("landscape", "vertical")
 RENDER_SCALE = 2

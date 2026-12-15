@@ -1,6 +1,7 @@
 """Command-line entry point for local production."""
 
 import argparse
+import json
 import sys
 import tempfile
 import wave
@@ -24,6 +25,9 @@ def _qwen_options(parser: argparse.ArgumentParser) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="studio")
     commands = parser.add_subparsers(dest="command", required=True)
+    doctor = commands.add_parser("doctor", help="Report local production capabilities")
+    doctor.add_argument("--config", type=Path, default=Path("configs/studio.json"))
+    doctor.add_argument("--output", type=Path, help="Write the report as JSON")
     render = commands.add_parser("render", help="Render a narrated episode")
     render.add_argument("episode", type=Path)
     render.add_argument("--preset", choices=("preview", "final"), default="preview")
@@ -43,6 +47,23 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "doctor":
+            from studio.foundation.compute import environment_report
+            from studio.foundation.configuration import load_profile
+            from studio.foundation.storage import write_json_atomic
+
+            profile = load_profile(args.config)
+            report = environment_report()
+            report["production"] = {
+                "width": profile.width, "height": profile.height,
+                "fps": str(profile.clock.fps), "audio_sample_rate": profile.clock.sample_rate,
+            }
+            if args.output:
+                write_json_atomic(args.output, report)
+                print(args.output.resolve())
+            else:
+                print(json.dumps(report, indent=2, sort_keys=True))
+            return 0
         if args.command == "audio":
             print(audio_cli.run(args))
             return 0

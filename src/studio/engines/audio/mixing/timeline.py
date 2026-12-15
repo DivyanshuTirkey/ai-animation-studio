@@ -9,6 +9,7 @@ from scipy.signal import lfilter
 
 from studio.engines.audio import assets
 from studio.engines.audio.procedural import RATE, edges
+from studio.foundation.time import ProjectClock
 
 
 BUSES = ("narration", "music", "sfx", "ambience")
@@ -27,7 +28,7 @@ def number(value, label, low, high):
 
 
 def frame_sample(frame, fps):
-    return int(Fraction(frame * RATE, 1) / fps + Fraction(1, 2))
+    return ProjectClock(Fraction(fps), RATE).frame_to_sample(frame)
 
 
 def _flag(spec, key, default=False):
