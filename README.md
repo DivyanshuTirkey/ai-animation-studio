@@ -2,6 +2,8 @@
 
 A modular, code-driven studio for automated animated video production.
 
+Studio work follows the [constitution](STUDIO_CONSTITUTION.md). The [studio-production skill](skills/studio-production/SKILL.md) provides research, production handoff, and review workflows. The [role registry](skills/registry.json) tracks which specialist skills have been studied, tested, and approved.
+
 ## Objectives
 
 - Procedural character and world generation

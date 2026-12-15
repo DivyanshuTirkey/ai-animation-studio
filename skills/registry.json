@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "roster_source": "STUDIO_SKILLS_MASTER_STUDY.md",
+  "workflow": "skills/studio-production/SKILL.md",
+  "next_study": "researcher",
+  "roles": [
+    {"id": "executive-producer", "roster_section": "01", "owner": "Executive Producer", "wave": 5, "depends_on": [], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "producer", "roster_section": "02", "owner": "Producer", "wave": 5, "depends_on": ["executive-producer"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "researcher", "roster_section": "03", "owner": "Researcher", "wave": 1, "depends_on": ["producer"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "fact-checker", "roster_section": "04", "owner": "Fact Checker", "wave": 1, "depends_on": ["researcher"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "screenwriter", "roster_section": "05", "owner": "Screenwriter", "wave": 1, "depends_on": ["researcher", "fact-checker"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "creative-director", "roster_section": "06", "owner": "Creative Director", "wave": 2, "depends_on": ["producer", "screenwriter"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "art-director", "roster_section": "07", "owner": "Art Director", "wave": 2, "depends_on": ["creative-director"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "cinematographer", "roster_section": "08", "owner": "Cinematographer", "wave": 2, "depends_on": ["creative-director", "art-director"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "storyboard-artist", "roster_section": "09", "owner": "Storyboard Artist", "wave": 2, "depends_on": ["screenwriter", "cinematographer"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "animation-director", "roster_section": "10", "owner": "Animation Director", "wave": 2, "depends_on": ["storyboard-artist", "art-director"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "voice-director", "roster_section": "11", "owner": "Voice Director", "wave": 3, "depends_on": ["screenwriter", "creative-director"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "music-director", "roster_section": "12", "owner": "Music Director", "wave": 3, "depends_on": ["creative-director", "voice-director"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "sound-designer", "roster_section": "13", "owner": "Sound Designer", "wave": 3, "depends_on": ["animation-director", "voice-director"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "film-editor", "roster_section": "14", "owner": "Film Editor", "wave": 4, "depends_on": ["animation-director", "voice-director", "music-director", "sound-designer"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "colourist", "roster_section": "15", "owner": "Colourist", "wave": 4, "depends_on": ["art-director", "film-editor"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "quality-reviewer", "roster_section": "16", "owner": "Quality Reviewer", "wave": 4, "depends_on": ["fact-checker", "film-editor", "colourist"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "publishing-strategist", "roster_section": "17", "owner": "Publishing Strategist", "wave": 5, "depends_on": ["quality-reviewer", "producer"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "audience-analyst", "roster_section": "18", "owner": "Audience Analyst", "wave": 5, "depends_on": ["publishing-strategist"], "stage": "R0", "version": null, "approval": "pending"},
+    {"id": "scientific-visualization", "roster_section": "19", "owner": "Scientific Visualization", "wave": 1, "depends_on": ["researcher", "fact-checker"], "stage": "R0", "version": null, "approval": "pending", "proposed_specialization": true}
+  ]
+}
