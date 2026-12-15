@@ -50,14 +50,18 @@ class ScaffoldTests(unittest.TestCase):
                     (ROOT / relative).is_dir()
                 )
 
-    def test_local_directories_exist(self):
+    def test_scaffold_creates_local_directories(self):
 
-        for relative in bootstrap.LOCAL_DIRECTORIES:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bootstrap.scaffold(root)
 
-            with self.subTest(directory=relative):
-                self.assertTrue(
-                    (ROOT / relative).is_dir()
-                )
+            for relative in bootstrap.LOCAL_DIRECTORIES:
+
+                with self.subTest(directory=relative):
+                    self.assertTrue(
+                        (root / relative).is_dir()
+                    )
 
     def test_production_configuration(self):
 
