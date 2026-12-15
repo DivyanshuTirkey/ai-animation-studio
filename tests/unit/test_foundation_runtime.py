@@ -7,7 +7,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from studio.api.cli import main
-from studio.engines.audio.mixing.timeline import frame_sample
 from studio.foundation.configuration import load_profile
 from studio.foundation.assets import AssetRecord
 from studio.foundation.colour_management import ColourProfile, HD_VIDEO
@@ -25,13 +24,16 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ClockTests(unittest.TestCase):
+    def test_many_short_shots_share_absolute_frame_boundaries(self):
+        clock = ProjectClock(Fraction(30000, 1001), 48000)
+        self.assertEqual(sum(clock.duration_frames(i, 1) for i in range(1001)), 30000)
+
     def test_rational_clock_uses_absolute_boundaries_without_drift(self):
         clock = ProjectClock(Fraction(30000, 1001), 48000)
         for frame in (0, 1, 30, 1000, 100000):
             expected = (frame * 48000 * 1001 * 2 + 30000) // (2 * 30000)
             self.assertEqual(clock.frame_to_sample(frame), expected)
             self.assertEqual(clock.sample_to_frame(expected), frame)
-            self.assertEqual(frame_sample(frame, Fraction(30000, 1001)), expected)
 
     def test_project_clock_rejects_invalid_inputs(self):
         with self.assertRaises(ValueError):

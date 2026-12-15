@@ -7,6 +7,8 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Iterable
 
+from studio.foundation.colour_management import HD_VIDEO
+
 
 class MediaError(RuntimeError):
     pass
@@ -50,16 +52,20 @@ def synthesize(text: str, work: Path, sample_rate: int) -> bytes:
 
 
 def encode_frames(
-    frames: Iterable[bytes], size: tuple[int, int], fps: int, audio: Path, target: Path,
+    frames: Iterable[bytes], size: tuple[int, int], fps: int | Fraction, audio: Path | None, target: Path,
 ) -> None:
     width, height = size
     log = target.with_suffix(".log")
     with log.open("w+b") as errors, subprocess.Popen(
         ["ffmpeg", "-v", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgb24",
          "-video_size", f"{width}x{height}", "-framerate", str(fps), "-i", "pipe:0",
-         "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264",
+         *(["-i", str(audio), "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac",
+            "-b:a", "128k"] if audio else ["-an"]),
+         "-vf", f"scale=out_color_matrix={HD_VIDEO.matrix}:out_range=tv",
+         "-color_primaries", HD_VIDEO.primaries, "-color_trc", HD_VIDEO.transfer,
+         "-colorspace", HD_VIDEO.matrix, "-color_range", "tv", "-c:v", "libx264",
          "-threads", "4", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
-         "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(target)],
+         "-video_track_timescale", str(fps.numerator), "-movflags", "+faststart", str(target)],
         stdin=subprocess.PIPE, stderr=errors,
     ) as encoder:
         assert encoder.stdin is not None
@@ -79,7 +85,7 @@ def encode_frames(
     log.unlink()
 
 
-def verify_video(path: Path, size: tuple[int, int], fps: int, frames: int, rate: int) -> None:
+def verify_video(path: Path, size: tuple[int, int], fps: int | Fraction, frames: int, rate: int) -> None:
     data = json.loads(_run(
         "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path),
     ))

@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 
 
-_ID = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
 def stable_id(value: str) -> str:

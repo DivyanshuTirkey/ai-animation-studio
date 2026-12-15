@@ -14,12 +14,22 @@ class ProductionProfile:
     clock: ProjectClock
 
 
-def load_profile(path: Path, *, overrides: dict | None = None) -> ProductionProfile:
+def load_profile(path: Path, *, overrides: dict | None = None,
+                 preset: str = "final") -> ProductionProfile:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("studio settings must be an object")
     production = data.get("production")
     if not isinstance(production, dict):
         raise ValueError("production must be an object")
     settings = dict(production)
+    if preset != "final":
+        if preset not in ("preview", "proxy") or not isinstance(data.get(preset, {}), dict):
+            raise ValueError(f"invalid preset: {preset}")
+        dimensions = data.get(preset, {})
+        for key in ("width", "height"):
+            if key in dimensions:
+                settings[key] = dimensions[key]
     for key, value in (overrides or {}).items():
         if key not in ("width", "height", "fps", "audio_sample_rate"):
             raise ValueError(f"unsupported production override: {key}")

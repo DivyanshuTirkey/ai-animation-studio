@@ -1,6 +1,5 @@
 """Local WAV storage, technical metadata and independent asset approvals."""
 
-import hashlib
 import json
 import re
 import shutil
@@ -11,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from studio.backends.ffmpeg.media import MediaError, _run
+from studio.foundation.assets import digest
 from studio.engines.audio.procedural import PRESETS, RATE, VERSION, synthesize
 
 
@@ -27,11 +27,6 @@ def read_json(path):
 
 def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-
-
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def probe(path):

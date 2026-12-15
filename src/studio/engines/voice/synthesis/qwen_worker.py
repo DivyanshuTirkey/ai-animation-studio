@@ -1,7 +1,6 @@
 """Isolated Qwen3-TTS process. Communicates with the studio via JSON lines."""
 
 import json
-import resource
 import sys
 import time
 from importlib.metadata import version
@@ -91,7 +90,12 @@ def main() -> None:
 
 
 def memory_stats(torch, device):
-    data = {"worker_peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}
+    try:
+        import resource
+    except ImportError:
+        data = {"worker_peak_rss_kib": None}
+    else:
+        data = {"worker_peak_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}
     if device == "cuda":
         data.update(peak_allocated_bytes=torch.cuda.max_memory_allocated(),
                     peak_reserved_bytes=torch.cuda.max_memory_reserved())

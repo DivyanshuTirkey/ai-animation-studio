@@ -7,6 +7,11 @@ from pathlib import Path
 from studio.foundation.contracts import stable_id
 
 
+def digest(path: Path) -> str:
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 @dataclass(frozen=True)
 class AssetRecord:
     asset_id: str
@@ -25,8 +30,4 @@ class AssetRecord:
             raise ValueError("invalid rights status")
 
     def verify(self) -> bool:
-        digest = hashlib.sha256()
-        with Path(self.path).open("rb") as stream:
-            for block in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(block)
-        return digest.hexdigest() == self.sha256
+        return digest(self.path) == self.sha256
