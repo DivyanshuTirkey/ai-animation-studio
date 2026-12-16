@@ -31,6 +31,13 @@ def main(argv: list[str] | None = None) -> int:
     doctor.add_argument("--strict", action="store_true", help="Fail if requested capabilities are missing")
     doctor.add_argument("--require", action="append", choices=("video", "audio", "blender", "cuda",
                                                               "qwen", "whisperx"))
+    all_phases = commands.add_parser("run-all", help="Run every ready studio phase task and record open gates")
+    all_phases.add_argument("--output", type=Path, default=Path("output/run-all"))
+    all_phases.add_argument("--model-dir", type=Path, default=Path("cache/models/smollm2-135m"))
+    all_phases.add_argument("--research-python", type=Path,
+                            default=Path("cache/venvs/qwen3-tts/bin/python"))
+    all_phases.add_argument("--episode", type=Path, help="Approved episode contract to compile and build")
+    all_phases.add_argument("--resume", action="store_true", help="Reuse verified evidence and retry failed steps")
     for action in ("validate", "compile", "build", "inspect"):
         command = commands.add_parser(action, help=f"{action.capitalize()} a draft episode")
         command.add_argument("episode", type=Path)
@@ -63,6 +70,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "run-all":
+            from studio.production.roadmap import run_all
+            state = run_all(Path.cwd(), args.output, args.model_dir,
+                            episode=args.episode, resume=args.resume,
+                            research_python=args.research_python)
+            result = {"report": str((args.output / "latest.json").resolve()),
+                      "steps": {name: item["status"] for name, item in state["steps"].items()},
+                      "open_phases": len(state["phases"]),
+                      "open_milestones": len(state["milestones"])}
+            print(json.dumps(result, indent=2, sort_keys=True))
+            return int(any(item["status"] == "failed" for item in state["steps"].values()))
         if args.command in ("validate", "compile", "build", "inspect"):
             from studio.production.compiler.plan import compile_episode, inspection_root
             from studio.production.scheduler.executor import latest
