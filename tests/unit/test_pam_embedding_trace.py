@@ -1,6 +1,7 @@
 """Protect source-span and checksum validation for measured PAM traces."""
 
 import hashlib
+from unittest.mock import patch
 
 import pytest
 
@@ -15,6 +16,7 @@ from scripts.research.collect_pam_001_embedding import (
 from scripts.research.collect_pam_001_tokens import collect_tokens
 from scripts.research.validate_pam_001_embedding import validate_structure
 from scripts.research.render_pam_001_lookup_preview import binding
+from scripts.research.prepare_pam_001_hyperframes import prepare
 
 
 def test_exact_token_span_partition() -> None:
@@ -164,3 +166,26 @@ def test_scene_binding_requires_matching_validation_digest(tmp_path) -> None:
     )
     with pytest.raises(ValueError, match="matching validated"):
         binding(tmp_path)
+
+
+def test_hyperframes_project_uses_bound_occurrences_and_values(tmp_path) -> None:
+    scene = {
+        "trace_sha256": "measured-trace",
+        "validation_report_sha256": "validated-report",
+        "selected_position": 1,
+        "selected_token_id": 5290,
+        "visible_values": [0.125] * 8,
+        "occurrences": [
+            {"position": 0, "source_span": "What"},
+            {"position": 1, "source_span": " intelligence"},
+        ],
+    }
+    with patch("scripts.research.prepare_pam_001_hyperframes.binding", return_value=scene):
+        record = prepare(tmp_path / "trace", tmp_path / "project")
+    markup = (tmp_path / "project" / "index.html").read_text()
+    assert record["frames"] == 240
+    assert "·intelligence" in markup
+    assert "ROW 5290" in markup
+    assert "+0.125" in markup
+    assert 'window.__timelines["main"] = tl' in markup
+    assert "__TOKEN_ID__" not in markup
