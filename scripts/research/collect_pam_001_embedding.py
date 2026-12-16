@@ -73,6 +73,41 @@ def validate_spans(text: str, ids: list[int], offsets: list[list[int]]) -> None:
         raise ValueError("Token spans do not cover the complete input")
 
 
+def verify_token_evidence(
+    output_dir: Path, ids: list[int], pieces: list[str], offsets: list[list[int]]
+) -> str:
+    trace_path = output_dir / "token_trace.json"
+    manifest_path = output_dir / "token_manifest.json"
+    if not trace_path.is_file() or not manifest_path.is_file():
+        raise FileNotFoundError("Pinned token trace and manifest are required before embedding lookup")
+    trace = json.loads(trace_path.read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if (
+        trace.get("model_id") != MODEL_ID
+        or trace.get("revision") != REVISION
+        or trace.get("input_text") != INPUT_TEXT
+        or trace.get("add_special_tokens") is not False
+        or manifest.get("status") != "measured_unreviewed"
+        or manifest.get("scope") != "tokenization_only"
+        or manifest.get("trace_sha256") != sha256(trace_path)
+    ):
+        raise ValueError("Token trace provenance or checksum differs from pinned input")
+    expected = [
+        {
+            "occurrence_id": f"PAM-001-TOK-{position + 1:03d}",
+            "position": position,
+            "token_id": token_id,
+            "token_piece": pieces[position],
+            "character_offsets": offsets[position],
+            "source_span": INPUT_TEXT[offsets[position][0] : offsets[position][1]],
+        }
+        for position, token_id in enumerate(ids)
+    ]
+    if trace.get("tokens") != expected:
+        raise ValueError("Measured token trace differs from embedding collector tokenization")
+    return sha256(trace_path)
+
+
 def collect(model_dir: Path, output_dir: Path) -> dict:
     files = {name: model_dir / name for name in REQUIRED_FILES}
     missing = [name for name, path in files.items() if not path.is_file()]
@@ -96,9 +131,6 @@ def collect(model_dir: Path, output_dir: Path) -> dict:
     tokenizer = AutoTokenizer.from_pretrained(
         model_dir, use_fast=True, local_files_only=True
     )
-    model = AutoModelForCausalLM.from_pretrained(
-        model_dir, local_files_only=True, torch_dtype=torch.float32
-    ).cpu().eval()
     encoded = tokenizer(
         INPUT_TEXT,
         add_special_tokens=False,
@@ -111,6 +143,11 @@ def collect(model_dir: Path, output_dir: Path) -> dict:
     validate_spans(INPUT_TEXT, token_ids, offsets)
     if tokenizer.decode(token_ids, clean_up_tokenization_spaces=False) != INPUT_TEXT:
         raise ValueError("Decoded tokens do not reproduce the exact input")
+    pieces = tokenizer.convert_ids_to_tokens(token_ids)
+    token_trace_sha256 = verify_token_evidence(output_dir, token_ids, pieces, offsets)
+    model = AutoModelForCausalLM.from_pretrained(
+        model_dir, local_files_only=True, dtype=torch.float32
+    ).cpu().eval()
     layer = model.get_input_embeddings()
     if tuple(layer.weight.shape) != (49152, 576):
         raise ValueError("Loaded embedding table has unexpected shape")
@@ -121,13 +158,15 @@ def collect(model_dir: Path, output_dir: Path) -> dict:
             raise ValueError("Embedding trace contains non-finite values")
     with safe_open(str(files["model.safetensors"]), framework="pt", device="cpu") as source:
         weight = source.get_tensor("model.embed_tokens.weight")
-    torch.testing.assert_close(layer.weight, weight, rtol=0, atol=0)
-    torch.testing.assert_close(embeddings[0], weight[token_ids], rtol=0, atol=0)
+    if weight.dtype != torch.bfloat16:
+        raise ValueError("Pinned checkpoint embedding dtype changed")
+    torch.testing.assert_close(layer.weight, weight.to(torch.float32), rtol=0, atol=0)
+    torch.testing.assert_close(embeddings[0], weight[token_ids].to(torch.float32), rtol=0, atol=0)
 
     repeat_ids = tokenizer(
         " test test", add_special_tokens=False, return_tensors="pt"
     )["input_ids"]
-    repeated = [item for item in set(repeat_ids[0].tolist()) if (repeat_ids == item).sum().item() > 1]
+    repeated = sorted(item for item in set(repeat_ids[0].tolist()) if (repeat_ids == item).sum().item() > 1)
     if not repeated:
         raise ValueError("Controlled repeated-token fixture did not repeat an ID")
     with torch.inference_mode():
@@ -148,14 +187,26 @@ def collect(model_dir: Path, output_dir: Path) -> dict:
         "add_special_tokens": False,
         "device": "cpu",
         "dtype": "float32",
+        "source_weight_dtype": "bfloat16",
         "embedding_table_shape": list(layer.weight.shape),
         "sequence_shape": list(embeddings.shape),
+        "repeat_fixture": {
+            "input_text": " test test",
+            "token_ids": repeat_ids[0].tolist(),
+            "repeated": [
+                {
+                    "token_id": repeated_id,
+                    "positions": (repeat_ids[0] == repeated_id).nonzero(as_tuple=True)[0].tolist(),
+                }
+                for repeated_id in repeated
+            ],
+        },
         "tokens": [
             {
                 "occurrence_id": f"PAM-001-TOK-{position + 1:03d}",
                 "position": position,
                 "token_id": token_id,
-                "token_piece": tokenizer.convert_ids_to_tokens(token_id),
+                "token_piece": pieces[position],
                 "character_offsets": offsets[position],
                 "source_span": INPUT_TEXT[offsets[position][0] : offsets[position][1]],
                 "embedding": embeddings[0, position].tolist(),
@@ -178,6 +229,7 @@ def collect(model_dir: Path, output_dir: Path) -> dict:
         "source_git_blob_ids": GIT_BLOBS,
         "source_weight_sha256": WEIGHT_SHA256,
         "trace_sha256": sha256(trace_path),
+        "token_trace_sha256": token_trace_sha256,
         "runtime": {
             "python": platform.python_version(),
             "torch": torch.__version__,
@@ -188,6 +240,7 @@ def collect(model_dir: Path, output_dir: Path) -> dict:
             "exact_weight_file_hash",
             "exact_tokenizer_and_config_git_blob_ids",
             "exact_input_roundtrip",
+            "token_trace_checksum_and_occurrences_match",
             "token_span_order_and_coverage",
             "expected_table_shape",
             "finite_vectors",
