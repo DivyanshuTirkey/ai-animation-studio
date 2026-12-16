@@ -1,4 +1,4 @@
-"""Prepare the 10-second HyperFrames lookup benchmark from measured PAM data."""
+"""Prepare a data-bound HyperFrames lookup benchmark or timed scene."""
 
 from __future__ import annotations
 
@@ -10,7 +10,22 @@ from pathlib import Path
 from scripts.research.render_pam_001_lookup_preview import binding
 
 
-def prepare(trace_dir: Path, project_dir: Path) -> dict:
+DEFAULT_TIMING = {
+    "context": 0.2, "input": 0.9, "tokens": 1.3, "selected": 2.4,
+    "id": 3.1, "table": 4.2, "row": 5.1, "vector": 6.1,
+}
+
+
+def prepare(trace_dir: Path, project_dir: Path, *, duration: int = 10,
+            timing: dict[str, float] | None = None) -> dict:
+    timing = DEFAULT_TIMING.copy() if timing is None else timing.copy()
+    if type(duration) is not int or duration < 8 or set(timing) != set(DEFAULT_TIMING):
+        raise ValueError("invalid lookup duration or timing keys")
+    if any(not isinstance(value, (int, float)) or isinstance(value, bool) or
+           not 0 <= value <= duration - 0.8 for value in timing.values()):
+        raise ValueError("lookup animation timing outside duration")
+    if timing["row"] < timing["table"] or timing["vector"] < timing["row"]:
+        raise ValueError("lookup reveal order is invalid")
     scene = binding(trace_dir)
     project_dir.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -69,7 +84,7 @@ def prepare(trace_dir: Path, project_dir: Path) -> dict:
   </style>
 </head>
 <body>
-  <main id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1920" data-height="1080">
+  <main id="root" data-composition-id="main" data-start="0" data-duration="__DURATION__" data-width="1920" data-height="1080">
     <div id="film" class="film">
       <h1 id="title">AN INPUT TOKEN SELECTS ONE ROW</h1>
       <div class="question">What is intelligence?</div>
@@ -95,14 +110,14 @@ def prepare(trace_dir: Path, project_dir: Path) -> dict:
   </main>
   <script>
     const tl = gsap.timeline({paused:true});
-    tl.fromTo(".question,.context,.status", {opacity:0,y:24}, {opacity:1,y:0,duration:0.6,stagger:0.12,ease:"power2.out"}, 0.2);
-    tl.fromTo("#input", {opacity:0,x:-28}, {opacity:1,x:0,duration:0.6,ease:"power2.out"}, 0.9);
-    tl.fromTo("#input .token:not(.selected)", {opacity:0,y:14}, {opacity:1,y:0,duration:0.35,stagger:0.17}, 1.3);
-    tl.fromTo("#input .selected", {opacity:0,scale:0.96}, {opacity:1,scale:1,duration:0.5,ease:"power2.out"}, 2.4);
-    tl.fromTo("#arrow1,#idpanel", {opacity:0,x:-18}, {opacity:1,x:0,duration:0.55,stagger:0.15}, 3.1);
-    tl.fromTo("#arrow2,#table", {opacity:0,x:-18}, {opacity:1,x:0,duration:0.55,stagger:0.15}, 4.2);
-    tl.fromTo("#row", {opacity:0,scaleX:0,transformOrigin:"left center"}, {opacity:1,scaleX:1,duration:0.6,ease:"power2.out"}, 5.1);
-    tl.fromTo("#vector", {opacity:0,y:24}, {opacity:1,y:0,duration:0.65,ease:"power2.out"}, 6.1);
+    tl.fromTo(".question,.context,.status", {opacity:0,y:24}, {opacity:1,y:0,duration:0.6,stagger:0.12,ease:"power2.out"}, __T_CONTEXT__);
+    tl.fromTo("#input", {opacity:0,x:-28}, {opacity:1,x:0,duration:0.6,ease:"power2.out"}, __T_INPUT__);
+    tl.fromTo("#input .token:not(.selected)", {opacity:0,y:14}, {opacity:1,y:0,duration:0.35,stagger:0.17}, __T_TOKENS__);
+    tl.fromTo("#input .selected", {opacity:0,scale:0.96}, {opacity:1,scale:1,duration:0.5,ease:"power2.out"}, __T_SELECTED__);
+    tl.fromTo("#arrow1,#idpanel", {opacity:0,x:-18}, {opacity:1,x:0,duration:0.55,stagger:0.15}, __T_ID__);
+    tl.fromTo("#arrow2,#table", {opacity:0,x:-18}, {opacity:1,x:0,duration:0.55,stagger:0.15}, __T_TABLE__);
+    tl.fromTo("#row", {opacity:0,scaleX:0,transformOrigin:"left center"}, {opacity:1,scaleX:1,duration:0.6,ease:"power2.out"}, __T_ROW__);
+    tl.fromTo("#vector", {opacity:0,y:24}, {opacity:1,y:0,duration:0.65,ease:"power2.out"}, __T_VECTOR__);
     window.__timelines["main"] = tl;
     tl.seek(0);
   </script>
@@ -114,7 +129,10 @@ def prepare(trace_dir: Path, project_dir: Path) -> dict:
         .replace("__TOKEN_ID__", str(scene["selected_token_id"]))
         .replace("__VALUES_FIRST__", first_line)
         .replace("__VALUES_SECOND__", second_line)
+        .replace("__DURATION__", str(duration))
     )
+    for key, seconds in timing.items():
+        markup = markup.replace(f"__T_{key.upper()}__", f"{seconds:.6f}")
     (project_dir / "index.html").write_text(markup, encoding="utf-8")
     record = {
         "benchmark_id": "PAM-VIS-B03",
@@ -125,8 +143,9 @@ def prepare(trace_dir: Path, project_dir: Path) -> dict:
         "validation_report_sha256": scene["validation_report_sha256"],
         "selected_token_id": scene["selected_token_id"],
         "visible_values": values,
-        "frames": 240,
+        "frames": duration * 24,
         "fps": 24,
+        "timing_seconds": timing,
         "resolution": [1920, 1080],
         "limitations": ["Fallback fonts; brand review pending.", "Uses external GSAP CDN as generated CLI template does."],
     }

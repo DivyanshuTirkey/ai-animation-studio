@@ -6,6 +6,7 @@ from pathlib import Path
 
 project = Path(__file__).resolve().parents[1]
 os.chdir(project)
+sys.path.insert(0, str(project))
 sys.path.insert(0, str(project / "src"))
 
 from studio.api.cli import main  # noqa: E402

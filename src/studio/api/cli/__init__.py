@@ -37,7 +37,18 @@ def main(argv: list[str] | None = None) -> int:
     all_phases.add_argument("--research-python", type=Path,
                             default=Path("cache/venvs/qwen3-tts/bin/python"))
     all_phases.add_argument("--episode", type=Path, help="Approved episode contract to compile and build")
+    all_phases.add_argument("--scene04-audio", type=Path, help="Explicit provisional or approved Scene 04 WAV")
+    all_phases.add_argument("--scene04-alignment", type=Path, help="Word alignment for the exact Scene 04 WAV")
     all_phases.add_argument("--resume", action="store_true", help="Reuse verified evidence and retry failed steps")
+    scene04 = commands.add_parser("pam-scene04", help="Build a provisional measured Scene 04 with aligned WAV")
+    scene04.add_argument("--trace-dir", type=Path, required=True)
+    scene04.add_argument("--audio", type=Path, required=True)
+    scene04.add_argument("--alignment", type=Path, required=True)
+    scene04.add_argument("--work", type=Path, default=Path("output/pam-001/scene-04-work"))
+    scene04.add_argument("--renderer", type=Path,
+                         default=Path("cache/renderer-bench/hyperframes/node_modules/.bin/hyperframes"))
+    scene04.add_argument("--output", type=Path,
+                         default=Path("output/pam-001/scene-04-provisional.mp4"))
     for action in ("validate", "compile", "build", "inspect"):
         command = commands.add_parser(action, help=f"{action.capitalize()} a draft episode")
         command.add_argument("episode", type=Path)
@@ -64,17 +75,28 @@ def main(argv: list[str] | None = None) -> int:
     sample.add_argument("text", help="Words to speak")
     sample.add_argument("--output", type=Path, default=Path("output/voice-sample.wav"))
     sample.add_argument("--tts", choices=("qwen", "qwen-base"), default="qwen")
+    sample.add_argument("--seed", type=int, help="Seed the provisional take and record generation settings")
     _qwen_options(sample)
     lab.configure(commands.add_parser("voice-lab", help="Audition, benchmark and approve The Grand How's narrator"))
     audio_cli.configure(commands.add_parser("audio", help="Build an aligned, mastered soundtrack"))
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "pam-scene04":
+            from studio.production.pam_scene04 import build_scene04
+            result = build_scene04(args.trace_dir, args.audio, args.alignment,
+                                   args.work, args.renderer, args.output)
+            print(json.dumps({"status": result["status"], "media": result["media"],
+                              "media_sha256": result["media_sha256"],
+                              "events": result["events"]}, indent=2))
+            return 0
         if args.command == "run-all":
             from studio.production.roadmap import run_all
             state = run_all(Path.cwd(), args.output, args.model_dir,
                             episode=args.episode, resume=args.resume,
-                            research_python=args.research_python)
+                            research_python=args.research_python,
+                            scene04_audio=args.scene04_audio,
+                            scene04_alignment=args.scene04_alignment)
             result = {"report": str((args.output / "latest.json").resolve()),
                       "steps": {name: item["status"] for name, item in state["steps"].items()},
                       "open_phases": len(state["phases"]),
@@ -149,14 +171,42 @@ def main(argv: list[str] | None = None) -> int:
                 args.qwen_device or ("cuda" if base else "cpu"), args.qwen_reference, args.qwen_transcript,
             )
         if args.command == "voice-sample":
+            from studio.backends.ffmpeg.media import _run
+            from studio.foundation.assets import digest
+            from studio.foundation.storage import write_json_atomic
+
             with tempfile.TemporaryDirectory(prefix="studio-voice-") as temporary:
                 work = Path(temporary)
                 with voice.open(work) as session:
-                    pcm = session.synthesize(args.text, work, 48_000)
+                    generation = None
+                    if args.seed is None:
+                        pcm = session.synthesize(args.text, work, 48_000)
+                    else:
+                        source = work / "seeded.wav"
+                        generation = session.generate(args.text, source, seed=args.seed)
+                        pcm = _run("ffmpeg", "-v", "error", "-i", str(source),
+                                   "-ac", "1", "-ar", "48000", "-f", "s16le", "pipe:1")
+                    if not pcm or len(pcm) % 2:
+                        raise MediaError("Qwen produced invalid or empty narration audio")
+                    runtime = getattr(session, "runtime", {})
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 with wave.open(str(args.output), "wb") as wav:
                     wav.setparams((1, 2, 48_000, 0, "NONE", "not compressed"))
                     wav.writeframes(pcm)
+            model_weight = voice.model / "model.safetensors"
+            model_config = voice.model / "config.json"
+            write_json_atomic(args.output.with_suffix(".json"), {
+                "schema_version": 1, "status": "provisional_unreviewed", "text": args.text,
+                "tts": args.tts, "seed": args.seed, "device": voice.device,
+                "instruction": None if base else voice.instruction,
+                "reference_sha256": digest(voice.reference) if voice.reference else None,
+                "model": str(voice.model.resolve()),
+                "model_weight_sha256": digest(model_weight) if model_weight.is_file() else None,
+                "model_config_sha256": digest(model_config) if model_config.is_file() else None,
+                "runtime": runtime, "generation": generation,
+                "wav_sha256": digest(args.output), "sample_rate": 48_000,
+                "samples": len(pcm) // 2, "approval": "pending",
+            })
             directory = args.output.resolve()
         else:
             from studio.pipelines.end_to_end.explainer import render_episode

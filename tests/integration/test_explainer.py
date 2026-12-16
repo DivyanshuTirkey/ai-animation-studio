@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import wave
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -69,6 +70,36 @@ class QwenVoiceTests(unittest.TestCase):
             self.assertEqual(code, 0)
             with wave.open(str(target)) as wav:
                 self.assertEqual((wav.getframerate(), wav.getnframes()), (48000, 48000))
+            manifest = json.loads(target.with_suffix(".json").read_text())
+            self.assertEqual(manifest["status"], "provisional_unreviewed")
+            self.assertIsNone(manifest["seed"])
+            self.assertEqual(manifest["samples"], 48000)
+
+    def test_seeded_voice_sample_records_generation(self):
+        @contextmanager
+        def fake_open(_voice, _work):
+            class Session:
+                runtime = {"device": "cpu"}
+
+                def generate(self, _text, target, *, seed):
+                    self_seed = seed
+                    with wave.open(str(target), "wb") as wav:
+                        wav.setparams((1, 3, 24000, 0, "NONE", "not compressed"))
+                        wav.writeframes(b"\0\0\0" * 2400)
+                    return {"seed_seen": self_seed}
+
+            yield Session()
+
+        with tempfile.TemporaryDirectory() as temporary:
+            target = Path(temporary) / "seeded.wav"
+            with patch.object(QwenVoice, "open", fake_open), redirect_stdout(io.StringIO()):
+                code = main(["voice-sample", "A test take.", "--seed", "42", "--output", str(target)])
+            self.assertEqual(code, 0)
+            manifest = json.loads(target.with_suffix(".json").read_text())
+            self.assertEqual(manifest["seed"], 42)
+            self.assertEqual(manifest["generation"]["seed_seen"], 42)
+            self.assertEqual(manifest["sample_rate"], 48000)
+            self.assertEqual(manifest["samples"], 4800)
 
 
 @unittest.skipUnless(importlib.util.find_spec("PIL"), "video integration tests require Pillow")

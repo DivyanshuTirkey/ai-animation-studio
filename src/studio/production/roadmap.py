@@ -61,8 +61,8 @@ MILESTONE_GATES = (
      "Independent scientific and creative review must freeze the trace and claim ledger."),
     ("Rendering proof", ("visual-binding", "renderer-composition", "renderer-candidate"),
      "Matched candidate benchmarks, renderer selection, brand review, and animated lookup remain."),
-    ("Audio proof", (), "Approve original narrator, align verified WAV, and review stems and rights."),
-    ("Internal prototype", ("episode-build",),
+    ("Audio proof", ("scene04",), "Approve original narrator, align verified WAV, and review stems and rights."),
+    ("Internal prototype", ("scene04", "episode-build"),
      "Build and review the complete 75-second six-scene, 14-shot slice with captions."),
     ("Validation", ("cpu-tests",),
      "Run deliberate defects, independent reviews, viewer study, and owner cut approval."),
@@ -106,7 +106,8 @@ def _reusable(record: dict | None, inputs: tuple[Path, ...], outputs: tuple[Path
 
 
 def _steps(project: Path, root: Path, model: Path, episode: Path | None,
-           research_python: Path) -> list[Step]:
+           research_python: Path, scene04_audio: Path | None,
+           scene04_alignment: Path | None) -> list[Step]:
     evidence = root / "evidence"
     trace = evidence / "pam-001-trace"
     model_files = tuple(model / name for name in (
@@ -201,6 +202,23 @@ def _steps(project: Path, root: Path, model: Path, episode: Path | None,
                       (evidence / "hyperframes-b03.mp4", evidence / "renderer_check.json",
                        evidence / "renderer_render.json", evidence / "renderer_media.json"),
                       render_candidate))
+    if scene04_audio is not None and scene04_alignment is not None:
+        def scene04() -> None:
+            from studio.production.pam_scene04 import build_scene04
+            build_scene04(trace, scene04_audio, scene04_alignment, root / "scene04-work",
+                          renderer, evidence / "scene04.mp4")
+        steps.append(Step("scene04", ("05", "06", "09", "10", "11"),
+                          ("independent-trace-check", "renderer-candidate"),
+                          (scene04_audio, scene04_alignment,
+                           *((scene04_audio.with_suffix(".json"),)
+                             if scene04_audio.with_suffix(".json").is_file() else ()),
+                           renderer,
+                           trace / "embedding_trace.json", trace / "validation_report.json",
+                           project / "src/studio/production/pam_scene04.py",
+                           project / "scripts/research/prepare_pam_001_hyperframes.py",
+                           project / "scripts/research/render_pam_001_lookup_preview.py"),
+                          (evidence / "scene04.mp4", root / "scene04-work/result.json",
+                           root / "scene04-work/captions.srt"), scene04))
     if episode is not None:
         config = project / "configs/studio.json"
         def compile_and_build() -> None:
@@ -220,6 +238,7 @@ def _steps(project: Path, root: Path, model: Path, episode: Path | None,
 
 def run_all(project: Path, root: Path, model: Path, *, episode: Path | None = None,
             resume: bool = False, research_python: Path | None = None,
+            scene04_audio: Path | None = None, scene04_alignment: Path | None = None,
             steps_override: list[Step] | None = None) -> dict:
     """Run all available technical steps and persist every transition.
 
@@ -231,13 +250,18 @@ def run_all(project: Path, root: Path, model: Path, *, episode: Path | None = No
     # interpreter and silently drops the isolated packages.
     research_python = (research_python or project / "cache/venvs/qwen3-tts/bin/python").absolute()
     episode = episode.resolve() if episode else None
+    if (scene04_audio is None) != (scene04_alignment is None):
+        raise ValueError("Scene 04 requires both --scene04-audio and --scene04-alignment")
+    scene04_audio = scene04_audio.resolve() if scene04_audio else None
+    scene04_alignment = scene04_alignment.resolve() if scene04_alignment else None
     root.mkdir(parents=True, exist_ok=True)
     (root / "evidence").mkdir(exist_ok=True)
     previous = None
     if resume and (root / "latest.json").exists():
         previous = json.loads((root / "latest.json").read_text(encoding="utf-8"))
     steps = steps_override if steps_override is not None else _steps(project, root, model, episode,
-                                                                     research_python)
+                                                                     research_python, scene04_audio,
+                                                                     scene04_alignment)
     names = {step.name for step in steps}
     if len(names) != len(steps):
         raise ValueError("duplicate step name")
