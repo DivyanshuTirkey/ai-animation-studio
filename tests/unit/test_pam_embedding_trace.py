@@ -137,8 +137,8 @@ def test_scene_binding_requires_matching_validation_digest(tmp_path) -> None:
         "input_text": "What is intelligence?",
         "embedding_table_shape": [49152, 576],
         "tokens": [
-            {"source_span": "What"},
-            {"source_span": " is"},
+            {"position": 0, "source_span": "What"},
+            {"position": 1, "source_span": " is"},
             {
                 "occurrence_id": "PAM-001-TOK-003",
                 "position": 2,
@@ -146,7 +146,7 @@ def test_scene_binding_requires_matching_validation_digest(tmp_path) -> None:
                 "token_id": 5290,
                 "embedding": [0.0] * 576,
             },
-            {"source_span": "?"},
+            {"position": 3, "source_span": "?"},
         ],
     }
     trace_path = tmp_path / "embedding_trace.json"

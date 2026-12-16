@@ -50,6 +50,10 @@ def binding(output_dir: Path) -> dict:
         "selected_position": selected["position"],
         "selected_token_id": selected["token_id"],
         "source_span": selected["source_span"],
+        "occurrences": [
+            {"position": row["position"], "source_span": row["source_span"]}
+            for row in tokens
+        ],
         "table_shape": [49152, 576],
         "visible_dimensions": list(range(8)),
         "visible_values": selected["embedding"][:8],
@@ -84,13 +88,15 @@ def render(output_dir: Path, font_path: Path) -> dict:
 
     draw.rounded_rectangle((94, 305, 580, 835), radius=24, outline=INK, width=3)
     draw.text((125, 340), "Input occurrences", font=heading_font, fill=INK)
-    labels = ["What", " is", " intelligence", "?"]
-    for position, label in enumerate(labels):
+    for row in scene["occurrences"]:
+        position = row["position"]
+        label = row["source_span"].replace(" ", "·")
         y = 420 + 88 * position
         selected = position == scene["selected_position"]
         if selected:
             draw.rounded_rectangle((118, y - 12, 548, y + 62), radius=12, fill=SIGNAL)
         draw.text((143, y), f"{position:02d}  {label}", font=body_font, fill=PAPER if selected else INK)
+    draw.text((126, 775), "· marks a source space", font=small_font, fill=INK)
 
     draw.line((597, 570, 714, 570), fill=SIGNAL, width=7)
     draw.polygon([(714, 570), (688, 555), (688, 585)], fill=SIGNAL)
